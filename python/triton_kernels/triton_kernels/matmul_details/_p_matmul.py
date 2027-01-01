@@ -342,7 +342,7 @@ def _p_matmul(
                 offs_x_m = tl.load(GatherIndx + slice_off_m.to(index_type) + offs_m, mask=mask_m, other=-1)
         if X_TMA_MODE is None:
             offs_m = off_m + tl.arange(0, BLOCK_M)
-            offs_m = tl.max_contiguous(tl.multiple_of(offs_m % shape_m, BLOCK_M), BLOCK_M)
+            offs_m = offs_m % shape_m
             # Wrapping bounds the gather-array position, not the gathered row index.
             if GatherIndx is not None:
                 tl.static_assert(HAS_GATHER)

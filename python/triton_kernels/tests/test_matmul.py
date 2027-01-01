@@ -761,6 +761,23 @@ def test_gather_inactive_scales(is_persistent, all_inactive, requantize, device)
     torch.testing.assert_close(actual, expected, rtol=0, atol=0)
 
 
+@pytest.mark.parametrize("m", [65, 125, 127, 128, 129])
+def test_gather_m_not_multiple_of_block_m(m, device, opt_flags_scope):
+    if not is_cuda():
+        pytest.skip("Pinned config is NVIDIA-specific")
+    # Gather positions wrap modulo m, so they are not BLOCK_M-contiguous when m % BLOCK_M != 0.
+    # This config vectorizes the gather index load on H100 if the kernel claims contiguity.
+    opt_flags.update_opt_flags_constraints(dict(is_persistent=False, block_m=128, block_n=64, block_k=64,
+                                                num_warps=2, split_k=1))
+    n = k = 64
+    a = (torch.arange(m, device=device) % 4 + 1)[:, None].to(torch.bfloat16).expand(m, k).contiguous()
+    b = torch.ones((k, n), dtype=a.dtype, device=device)
+    gather = torch.randperm(m, device=device).to(torch.int32)
+    expected = matmul_torch(a, b, None, gather_indx=gather, precision_config=PrecisionConfig())
+    actual = matmul(a, b, None, gather_indx=gather, precision_config=PrecisionConfig())
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
 @pytest.mark.parametrize("matmul_fn", [matmul, matmul_torch])
 @pytest.mark.parametrize("operand", ["a", "b"])
 @pytest.mark.parametrize("dtype,scale_dtype,has_tensor_scale", [

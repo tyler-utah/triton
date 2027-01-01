@@ -282,7 +282,7 @@ def _matmul(
     pid_n, pid_k = pid_n.to(index_type), pid_k.to(index_type)
     # A pointers
     offs_x_m = off_m + tl.arange(0, BLOCK_M)
-    offs_x_m = tl.max_contiguous(tl.multiple_of(offs_x_m % eM, BLOCK_M), BLOCK_M)
+    offs_x_m = offs_x_m % eM
     X += start_z * stride_x_z
     if GatherIndx is None:
         X += start_m * stride_x_m
